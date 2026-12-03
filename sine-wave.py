@@ -5,16 +5,21 @@ import pyaudio
 # open audio output
 audio_out = pyaudio.PyAudio()
 
-volume = 1    # in [0.0, 1.0]
 fs = 44100    # sampling rate, Hz, must be integer
-duration = 10 # seconds
+duration = 5  # seconds
 f = 440.0     # sine frequency, Hz
 
 # generate samples, note conversion to float32 array
 samples = (np.sin(2 * np.pi * np.arange(fs * duration) * f / fs)).astype(np.float32)
 
+# check max volume
+if float(samples.max()) > 1:
+  exit(1)
+else:
+  print("Maximum volume {:.2f}".format(np.max(samples)))
+
 # convert to bytes sequence
-output_bytes = (volume * samples).tobytes()
+output_bytes = samples.tobytes()
 
 # stream
 stream = audio_out.open(
