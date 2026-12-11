@@ -1,0 +1,85 @@
+# signalgen
+
+Generate pure sine waves and mixtures of sines (10–500 Hz) to feed an amplifier. Use it from Python, the command line, an HTTP API, or a web page.
+
+## Install
+
+Requires Python 3.10+ and the PortAudio library for local playback (Debian/Ubuntu: `sudo apt install libportaudio2`).
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -e '.[dev]'
+```
+
+## Use
+
+### Python
+
+```python
+from signalgen import Tone, render_mix, render_tone, SAMPLE_RATE
+from signalgen.export import write_wav
+from signalgen.playback import play
+
+mix = render_mix([Tone(50, 0.3), Tone(120, 0.15, phase=90)], duration=5.0)
+write_wav("mix.wav", mix)
+play(mix, SAMPLE_RATE)          # blocks until done
+```
+
+`Tone(frequency, amplitude, phase)`: frequency in Hz, amplitude as peak in full-scale units (0–1), phase in degrees. A single tone is a mixture of one (`render_tone`).
+
+### Command line
+
+```bash
+signalgen play 50:0.3 120:0.15 -d 10        # FREQ[:AMP[:PHASE_DEG]], 10 s
+signalgen play 50 -d 5 --device 17          # choose an output device
+signalgen wav 50:0.3 120:0.15 -d 10 -o mix.wav
+signalgen devices                           # list audio devices
+signalgen serve                             # web page at http://127.0.0.1:8000
+```
+
+### Web page and HTTP API
+
+`signalgen serve` serves the page at `/` and the API under `/api` (interactive docs at `/docs`). It binds to 127.0.0.1 by default; pass `--host 0.0.0.0` only on a trusted network, as there is no authentication.
+
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/limits` | Current limits (frequency, duration, peak, sample rate) |
+| POST | `/api/signals/preview` | Downsampled 200 ms window from the middle of the signal |
+| POST | `/api/signals/wav` | The signal as a 24-bit WAV file |
+| POST | `/api/play` | Play on the server's audio output (replaces any current playback) |
+| POST | `/api/stop` | Stop server playback |
+
+Request body for the POST endpoints:
+
+```json
+{"components": [{"frequency": 50, "amplitude": 0.3, "phase": 0}], "duration": 5, "normalize": false}
+```
+
+Invalid requests return 422; unavailable audio output returns 503.
+
+## Signal limits and safety
+
+| Setting | Value | Override |
+|---|---|---|
+| Frequency | 10–500 Hz per component | — |
+| Sample rate | 48 000 Hz | — |
+| Peak limit | 0.5 full scale (about −6 dBFS) | `SIGNALGEN_PEAK_LIMIT` (0–1] |
+| Duration | 0.1–600 s | `SIGNALGEN_MAX_DURATION` |
+| Components | up to 16 | — |
+| Fade in/out | 50 ms raised cosine | — |
+| Output device | system default | `SIGNALGEN_OUTPUT_DEVICE` (index or name) |
+
+- A mixture whose peak exceeds the limit is rejected. With `normalize` (`-n` on the CLI) it is instead scaled so its peak equals the limit.
+- Every output path (WAV, local playback, API) checks the peak again before audio leaves the package.
+- The amplifier's input sensitivity is not yet known. Keep the default limit until you have measured it, and raise `SIGNALGEN_PEAK_LIMIT` only after checking the level at the amplifier input.
+- The amplifier's pre-filter may attenuate parts of the 10–500 Hz band. Measure its response at a few frequencies before relying on the shape of a mixture.
+
+## Develop
+
+```bash
+.venv/bin/pytest                       # all tests
+.venv/bin/pytest tests/test_api.py -k wav   # a single test
+.venv/bin/ruff check . && .venv/bin/ruff format .
+```
+
+Layout: `src/signalgen/generate.py` holds the pure NumPy rendering, `limits.py` the bounds and peak checks, and `export.py` / `playback.py` the I/O. The FastAPI app is in `api/` and the static page in `web/`. Keep rendering free of I/O so every interface shares it.

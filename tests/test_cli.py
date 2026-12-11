@@ -1,0 +1,33 @@
+import argparse
+
+import pytest
+import soundfile as sf
+
+from signalgen.cli import main, parse_tone
+
+
+def test_parse_tone():
+    tone = parse_tone("120:0.2:90")
+    assert (tone.frequency, tone.amplitude, tone.phase) == (120, 0.2, 90)
+    assert parse_tone("50").frequency == 50
+
+
+@pytest.mark.parametrize("spec", ["abc", "5", "50:2", "1:2:3:4"])
+def test_parse_tone_rejects(spec):
+    with pytest.raises(argparse.ArgumentTypeError):
+        parse_tone(spec)
+
+
+def test_wav_command(tmp_path):
+    out = tmp_path / "mix.wav"
+    assert main(["wav", "50:0.2", "120:0.2", "-d", "1", "-o", str(out)]) == 0
+    info = sf.info(str(out))
+    assert info.samplerate == 48_000
+    assert info.frames == 48_000
+
+
+def test_peak_violation_exits_1(tmp_path, capsys):
+    out = tmp_path / "x.wav"
+    assert main(["wav", "50:0.4", "50:0.4", "-d", "1", "-o", str(out)]) == 1
+    assert "exceeds the limit" in capsys.readouterr().err
+    assert not out.exists()

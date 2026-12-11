@@ -1,2 +1,14 @@
 token
 sine-waves/10seconds-250Hz.wav
+
+# Generated audio
+*.wav
+
+# Python
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/

@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Signal generator</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main>
+    <h1>Signal generator</h1>
+    <p class="limits" id="limits">Loading limits…</p>
+
+    <form id="signal-form">
+      <fieldset>
+        <legend>Components</legend>
+        <table>
+          <thead>
+            <tr><th>Frequency (Hz)</th><th>Amplitude (0–1)</th><th>Phase (°)</th><th></th></tr>
+          </thead>
+          <tbody id="components"></tbody>
+        </table>
+        <button type="button" id="add-component">Add component</button>
+      </fieldset>
+
+      <fieldset class="row">
+        <label>Duration (s)
+          <input type="number" id="duration" value="5" min="0.1" step="0.1" required>
+        </label>
+        <label class="check">
+          <input type="checkbox" id="normalize">
+          Normalize peak to the limit
+        </label>
+      </fieldset>
+
+      <div class="actions">
+        <button type="submit">Preview</button>
+        <button type="button" id="download">Download WAV</button>
+        <button type="button" id="play-server">Play on server</button>
+        <button type="button" id="stop-server">Stop server playback</button>
+      </div>
+    </form>
+
+    <p id="status" role="status"></p>
+
+    <section id="preview" hidden>
+      <h2>Preview</h2>
+      <canvas id="wave" width="900" height="240"></canvas>
+      <p class="caption" id="caption"></p>
+      <audio id="player" controls></audio>
+    </section>
+  </main>
+
+  <template id="component-row">
+    <tr>
+      <td><input type="number" name="frequency" step="any" required></td>
+      <td><input type="number" name="amplitude" min="0" max="1" step="0.01" required></td>
+      <td><input type="number" name="phase" min="-360" max="360" step="any" value="0" required></td>
+      <td><button type="button" class="remove" aria-label="Remove component">✕</button></td>
+    </tr>
+  </template>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>

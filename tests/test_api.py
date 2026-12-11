@@ -1,0 +1,75 @@
+import io
+
+import numpy as np
+import pytest
+import soundfile as sf
+from fastapi.testclient import TestClient
+
+from signalgen import playback
+from signalgen.api import create_app
+from signalgen.limits import SAMPLE_RATE
+
+BODY = {"components": [{"frequency": 50, "amplitude": 0.3}], "duration": 1.0}
+
+
+@pytest.fixture
+def client():
+    return TestClient(create_app())
+
+
+def test_limits(client):
+    data = client.get("/api/limits").json()
+    assert data["frequency_min_hz"] == 10
+    assert data["frequency_max_hz"] == 500
+    assert data["sample_rate"] == SAMPLE_RATE
+
+
+def test_index_and_static(client):
+    assert "Signal generator" in client.get("/").text
+    assert client.get("/static/app.js").status_code == 200
+
+
+def test_wav(client):
+    res = client.post("/api/signals/wav", json=BODY)
+    assert res.status_code == 200
+    assert res.headers["content-type"] == "audio/wav"
+    samples, rate = sf.read(io.BytesIO(res.content))
+    assert rate == SAMPLE_RATE
+    assert samples.size == SAMPLE_RATE
+    assert np.max(np.abs(samples)) == pytest.approx(0.3, abs=1e-3)
+
+
+def test_preview(client):
+    data = client.post("/api/signals/preview", json=BODY).json()
+    assert 0 < len(data["points"]) <= 2000
+    assert data["peak"] == pytest.approx(0.3, abs=1e-3)
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {**BODY, "components": [{"frequency": 5}]},
+        {**BODY, "components": []},
+        {**BODY, "duration": 100_000},
+        {**BODY, "components": [{"frequency": 50, "amplitude": 0.4}] * 2},
+    ],
+)
+def test_invalid_requests_are_422(client, body):
+    assert client.post("/api/signals/wav", json=body).status_code == 422
+
+
+def test_play_and_stop(client, monkeypatch):
+    calls = []
+    monkeypatch.setattr(playback, "play", lambda s, sr, **kw: calls.append((s.size, sr, kw)))
+    monkeypatch.setattr(playback, "stop", lambda: calls.append("stop"))
+    assert client.post("/api/play", json=BODY).json()["status"] == "playing"
+    assert client.post("/api/stop").json()["status"] == "stopped"
+    assert calls == [(SAMPLE_RATE, SAMPLE_RATE, {"blocking": False}), "stop"]
+
+
+def test_playback_unavailable_is_503(client, monkeypatch):
+    def fail(*args, **kwargs):
+        raise playback.PlaybackError("no device")
+
+    monkeypatch.setattr(playback, "play", fail)
+    assert client.post("/api/play", json=BODY).status_code == 503
