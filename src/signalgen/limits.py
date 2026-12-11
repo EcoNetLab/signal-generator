@@ -16,7 +16,7 @@ FREQ_MAX_HZ = 500.0
 SAMPLE_RATE = 48_000
 
 MIN_DURATION_S = 0.1
-DEFAULT_MAX_DURATION_S = 600.0
+DEFAULT_MAX_DURATION_S = 1200.0  # 20 minutes
 MAX_COMPONENTS = 16
 
 # Raised-cosine fade at start and end, to avoid clicks.

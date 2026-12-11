@@ -64,7 +64,7 @@ Invalid requests return 422; unavailable audio output returns 503.
 | Frequency | 10–500 Hz per component | — |
 | Sample rate | 48 000 Hz | — |
 | Peak limit | 0.5 full scale (about −6 dBFS) | `SIGNALGEN_PEAK_LIMIT` (0–1] |
-| Duration | 0.1–600 s | `SIGNALGEN_MAX_DURATION` |
+| Duration | 0.1–1200 s (20 min) | `SIGNALGEN_MAX_DURATION` |
 | Components | up to 16 | — |
 | Fade in/out | 50 ms raised cosine | — |
 | Output device | system default | `SIGNALGEN_OUTPUT_DEVICE` (index or name) |
