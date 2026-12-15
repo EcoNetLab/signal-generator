@@ -14,7 +14,7 @@ from .limits import (
     check_peak,
     peak_limit,
 )
-from .tone import Tone
+from .tone import Sweep, Tone
 
 
 def apply_fade(samples: np.ndarray, sample_rate: int, fade: float = FADE_S) -> np.ndarray:
@@ -45,18 +45,47 @@ def render_mix(
         raise SignalError("at least one tone is required")
     if len(tones) > MAX_COMPONENTS:
         raise SignalError(f"at most {MAX_COMPONENTS} tones are allowed")
+    t = _time_axis(duration, sample_rate)
+    samples = np.zeros(t.size)
+    for tone in tones:
+        samples += tone.amplitude * np.sin(2 * np.pi * tone.frequency * t + np.radians(tone.phase))
+    return _finish(samples, sample_rate, fade, normalize)
+
+
+def render_sweep(
+    sweep: Sweep,
+    duration: float,
+    sample_rate: int = SAMPLE_RATE,
+    *,
+    normalize: bool = False,
+    fade: float = FADE_S,
+) -> np.ndarray:
+    """Render a sine sweep from ``sweep.start`` to ``sweep.end`` Hz over ``duration``.
+
+    Peak handling is the same as ``render_mix``.
+    """
+    t = _time_axis(duration, sample_rate)
+    f0, f1 = sweep.start, sweep.end
+    # Phase is 2*pi times the integral of the instantaneous frequency.
+    if sweep.law == "linear":
+        cycles = f0 * t + (f1 - f0) * t**2 / (2 * duration)
+    else:
+        k = np.log(f1 / f0)
+        cycles = f0 * duration / k * np.expm1(k * t / duration)
+    samples = sweep.amplitude * np.sin(2 * np.pi * cycles)
+    return _finish(samples, sample_rate, fade, normalize)
+
+
+def _time_axis(duration: float, sample_rate: int) -> np.ndarray:
     if sample_rate <= 2 * FREQ_MAX_HZ:
         raise SignalError(f"sample rate {sample_rate} Hz must exceed {2 * FREQ_MAX_HZ:g} Hz")
     check_duration(duration)
+    return np.arange(int(round(duration * sample_rate))) / sample_rate
 
-    n = int(round(duration * sample_rate))
-    t = np.arange(n) / sample_rate
-    samples = np.zeros(n)
-    for tone in tones:
-        samples += tone.amplitude * np.sin(2 * np.pi * tone.frequency * t + np.radians(tone.phase))
 
+def _finish(samples: np.ndarray, sample_rate: int, fade: float, normalize: bool) -> np.ndarray:
+    """Fade, then scale to or check against the peak limit. Every renderer ends here."""
     apply_fade(samples, sample_rate, fade)
-
     limit = peak_limit()
     if normalize:
         peak = float(np.max(np.abs(samples)))

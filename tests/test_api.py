@@ -73,3 +73,39 @@ def test_playback_unavailable_is_503(client, monkeypatch):
 
     monkeypatch.setattr(playback, "play", fail)
     assert client.post("/api/play", json=BODY).status_code == 503
+
+
+SWEEP = {"start": 20, "end": 500, "amplitude": 0.3, "law": "log", "duration": 1.0}
+
+
+def test_sweep_wav_and_preview(client):
+    res = client.post("/api/sweeps/wav", json=SWEEP)
+    assert res.status_code == 200
+    assert 'filename="sweep.wav"' in res.headers["content-disposition"]
+    samples, rate = sf.read(io.BytesIO(res.content))
+    assert (rate, samples.size) == (SAMPLE_RATE, SAMPLE_RATE)
+    assert np.max(np.abs(samples)) == pytest.approx(0.3, abs=1e-3)
+    data = client.post("/api/sweeps/preview", json={**SWEEP, "law": "linear"}).json()
+    assert 0 < len(data["points"]) <= 2000
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {**SWEEP, "start": 5},
+        {**SWEEP, "end": 600},
+        {**SWEEP, "end": 20},
+        {**SWEEP, "law": "cubic"},
+        {**SWEEP, "amplitude": 0.8},
+        {**SWEEP, "duration": 100_000},
+    ],
+)
+def test_invalid_sweeps_are_422(client, body):
+    assert client.post("/api/sweeps/wav", json=body).status_code == 422
+
+
+def test_sweep_play(client, monkeypatch):
+    calls = []
+    monkeypatch.setattr(playback, "play", lambda s, sr, **kw: calls.append((s.size, sr, kw)))
+    assert client.post("/api/sweeps/play", json=SWEEP).json()["status"] == "playing"
+    assert calls == [(SAMPLE_RATE, SAMPLE_RATE, {"blocking": False})]

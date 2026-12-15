@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from signalgen import SAMPLE_RATE, SignalError, Tone, render_mix, render_tone
+from signalgen import SAMPLE_RATE, SignalError, Sweep, Tone, render_mix, render_sweep, render_tone
 from signalgen.limits import DEFAULT_PEAK_LIMIT, PEAK_LIMIT_ENV
 
 
@@ -68,3 +68,58 @@ def test_peak_limit_from_environment(monkeypatch):
 def test_empty_mixture_is_rejected():
     with pytest.raises(SignalError):
         render_mix([], duration=1.0)
+
+
+def dominant_frequency(samples, sample_rate, at, window=0.2):
+    """Strongest frequency in a Hann-windowed slice centred at ``at`` seconds."""
+    n = int(window * sample_rate)
+    start = int(at * sample_rate) - n // 2
+    chunk = samples[start : start + n] * np.hanning(n)
+    padded = np.fft.rfft(chunk, 16 * n)  # zero-pad for a finer frequency grid
+    return np.fft.rfftfreq(16 * n, 1 / sample_rate)[np.argmax(np.abs(padded))]
+
+
+@pytest.mark.parametrize(
+    ("law", "start", "end", "expected"),
+    [
+        # Instantaneous frequency at 10 %, 50 % and 90 % of a 10 s sweep.
+        ("log", 20, 500, [20 * 25**0.1, 20 * 25**0.5, 20 * 25**0.9]),
+        ("linear", 20, 500, [68, 260, 452]),
+        ("log", 400, 50, [400 * 0.125**0.1, 400 * 0.125**0.5, 400 * 0.125**0.9]),
+    ],
+)
+def test_sweep_instantaneous_frequency(law, start, end, expected):
+    duration = 10.0
+    samples = render_sweep(Sweep(start, end, 0.4, law), duration)
+    assert samples.size == duration * SAMPLE_RATE
+    measured = [dominant_frequency(samples, SAMPLE_RATE, x * duration) for x in (0.1, 0.5, 0.9)]
+    # A 0.2 s window smears a moving frequency a little; allow 2 %.
+    assert measured == pytest.approx(expected, rel=0.02)
+
+
+def test_sweep_peak_and_fade():
+    samples = render_sweep(Sweep(20, 500, 0.3), duration=2.0)
+    assert np.max(np.abs(samples)) == pytest.approx(0.3, abs=1e-3)
+    assert samples[0] == pytest.approx(0, abs=1e-12)
+    assert abs(samples[-1]) < 1e-3
+
+
+def test_sweep_over_peak_limit_is_rejected_unless_normalized():
+    with pytest.raises(SignalError, match="exceeds the limit"):
+        render_sweep(Sweep(20, 500, 0.8), duration=1.0)
+    samples = render_sweep(Sweep(20, 500, 0.8), duration=1.0, normalize=True)
+    assert np.max(np.abs(samples)) == pytest.approx(DEFAULT_PEAK_LIMIT)
+
+
+def test_sweep_duration_is_checked():
+    with pytest.raises(SignalError):
+        render_sweep(Sweep(20, 500), duration=10_000)
+
+
+@pytest.mark.parametrize(
+    "args",
+    [(100, 100), (5, 500), (20, 501), (20, 500, 1.5), (20, 500, 0.4, "cubic")],
+)
+def test_invalid_sweep_is_rejected(args):
+    with pytest.raises(SignalError):
+        Sweep(*args)

@@ -1,6 +1,7 @@
-"""Command line: play or export a mixture, or run the web server.
+"""Command line: play or export a mixture or a sweep, or run the web server.
 
 Tones are given as FREQ[:AMPLITUDE[:PHASE_DEG]], e.g. ``signalgen play 50 120:0.2``.
+A sweep replaces the tones: ``signalgen wav --sweep 20:500:0.4 --law log -d 10 -o s.wav``.
 """
 
 import argparse
@@ -8,9 +9,9 @@ import sys
 
 from . import playback
 from .export import write_wav
-from .generate import render_mix
+from .generate import render_mix, render_sweep
 from .limits import SAMPLE_RATE, SignalError
-from .tone import Tone
+from .tone import SWEEP_LAWS, Sweep, Tone
 
 
 def parse_tone(spec: str) -> Tone:
@@ -24,8 +25,25 @@ def parse_tone(spec: str) -> Tone:
         raise argparse.ArgumentTypeError(f"{spec!r}: {exc}") from exc
 
 
+def parse_sweep(spec: str) -> tuple[float, ...]:
+    """START:END[:AMP] as numbers; the law comes from --law, so Sweep is built later."""
+    parts = spec.split(":")
+    if not 2 <= len(parts) <= 3:
+        raise argparse.ArgumentTypeError(f"expected START:END[:AMP], got {spec!r}")
+    try:
+        values = tuple(float(p) for p in parts)
+        Sweep(*values)
+    except (ValueError, SignalError) as exc:
+        raise argparse.ArgumentTypeError(f"{spec!r}: {exc}") from exc
+    return values
+
+
 def _add_signal_args(p: argparse.ArgumentParser) -> None:
-    p.add_argument("tones", nargs="+", type=parse_tone, help="FREQ[:AMP[:PHASE_DEG]]")
+    p.add_argument("tones", nargs="*", type=parse_tone, help="FREQ[:AMP[:PHASE_DEG]]")
+    p.add_argument(
+        "--sweep", type=parse_sweep, metavar="START:END[:AMP]", help="a sine sweep instead of tones"
+    )
+    p.add_argument("--law", choices=SWEEP_LAWS, default="log", help="sweep law (default log)")
     p.add_argument("-d", "--duration", type=float, default=5.0, help="seconds (default 5)")
     p.add_argument(
         "-n", "--normalize", action="store_true", help="scale the peak to the peak limit"
@@ -53,7 +71,10 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    if args.command in ("play", "wav") and bool(args.tones) == bool(args.sweep):
+        parser.error("give either tones or --sweep")
     try:
         if args.command == "devices":
             print(playback.list_devices())
@@ -62,7 +83,13 @@ def main(argv: list[str] | None = None) -> int:
 
             uvicorn.run("signalgen.api.app:app", host=args.host, port=args.port)
         else:
-            samples = render_mix(args.tones, args.duration, SAMPLE_RATE, normalize=args.normalize)
+            if args.sweep:
+                sweep = Sweep(*args.sweep, law=args.law)
+                samples = render_sweep(sweep, args.duration, SAMPLE_RATE, normalize=args.normalize)
+            else:
+                samples = render_mix(
+                    args.tones, args.duration, SAMPLE_RATE, normalize=args.normalize
+                )
             if args.command == "wav":
                 write_wav(args.output, samples, SAMPLE_RATE)
                 print(f"wrote {args.output}")

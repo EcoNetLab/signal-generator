@@ -1,6 +1,6 @@
 # signalgen
 
-Generate pure sine waves and mixtures of sines (10–500 Hz) to feed an amplifier. Use it from Python, the command line, an HTTP API, or a web page.
+Generate pure sine waves, mixtures of sines and sine sweeps (10–500 Hz) to feed an amplifier. Use it from Python, the command line, an HTTP API, or a web page.
 
 ## Install
 
@@ -22,10 +22,18 @@ from signalgen.playback import play
 
 mix = render_mix([Tone(50, 0.3), Tone(120, 0.15, phase=90)], duration=5.0)
 write_wav("mix.wav", mix)
-play(mix, SAMPLE_RATE)          # blocks until done
+play(mix, SAMPLE_RATE)  # blocks until done
 ```
 
 `Tone(frequency, amplitude, phase)`: frequency in Hz, amplitude as peak in full-scale units (0–1), phase in degrees. A single tone is a mixture of one (`render_tone`).
+
+```python
+from signalgen import Sweep, render_sweep
+
+sweep = render_sweep(Sweep(20, 500, 0.3, law="log"), duration=10.0)
+```
+
+`Sweep(start, end, amplitude, law)` moves from `start` to `end` Hz over the duration (down-sweeps allowed). `law="log"` (default) spends equal time per octave, which is the usual choice for frequency-response measurements. `law="linear"` changes at a constant Hz/s.
 
 ### Command line
 
@@ -33,6 +41,7 @@ play(mix, SAMPLE_RATE)          # blocks until done
 signalgen play 50:0.3 120:0.15 -d 10        # FREQ[:AMP[:PHASE_DEG]], 10 s
 signalgen play 50 -d 5 --device 17          # choose an output device
 signalgen wav 50:0.3 120:0.15 -d 10 -o mix.wav
+signalgen wav --sweep 20:500:0.3 --law log -d 10 -o sweep.wav   # START:END[:AMP] instead of tones
 signalgen devices                           # list audio devices
 signalgen serve                             # web page at http://127.0.0.1:8000
 ```
@@ -47,12 +56,19 @@ signalgen serve                             # web page at http://127.0.0.1:8000
 | POST | `/api/signals/preview` | Downsampled 200 ms window from the middle of the signal |
 | POST | `/api/signals/wav` | The signal as a 24-bit WAV file |
 | POST | `/api/play` | Play on the server's audio output (replaces any current playback) |
+| POST | `/api/sweeps/preview`, `/api/sweeps/wav`, `/api/sweeps/play` | The same, for a sweep |
 | POST | `/api/stop` | Stop server playback |
 
-Request body for the POST endpoints:
+Request body for the mixture endpoints:
 
 ```json
 {"components": [{"frequency": 50, "amplitude": 0.3, "phase": 0}], "duration": 5, "normalize": false}
+```
+
+Sweep request body:
+
+```json
+{"start": 20, "end": 500, "amplitude": 0.3, "law": "log", "duration": 10, "normalize": false}
 ```
 
 Invalid requests return 422; unavailable audio output returns 503.
@@ -61,7 +77,7 @@ Invalid requests return 422; unavailable audio output returns 503.
 
 | Setting | Value | Override |
 |---|---|---|
-| Frequency | 10–500 Hz per component | — |
+| Frequency | 10–500 Hz per component or sweep end | — |
 | Sample rate | 48 000 Hz | — |
 | Peak limit | 0.5 full scale (about −6 dBFS) | `SIGNALGEN_PEAK_LIMIT` (0–1] |
 | Duration | 0.1–1200 s (20 min) | `SIGNALGEN_MAX_DURATION` |
@@ -69,7 +85,7 @@ Invalid requests return 422; unavailable audio output returns 503.
 | Fade in/out | 50 ms raised cosine | — |
 | Output device | system default | `SIGNALGEN_OUTPUT_DEVICE` (index or name) |
 
-- A mixture whose peak exceeds the limit is rejected. With `normalize` (`-n` on the CLI) it is instead scaled so its peak equals the limit.
+- A mixture or sweep whose peak exceeds the limit is rejected. With `normalize` (`-n` on the CLI) it is instead scaled so its peak equals the limit.
 - Every output path (WAV, local playback, API) checks the peak again before audio leaves the package.
 - The amplifier's input sensitivity is not yet known. Keep the default limit until you have measured it, and raise `SIGNALGEN_PEAK_LIMIT` only after checking the level at the amplifier input.
 - The amplifier's pre-filter may attenuate parts of the 10–500 Hz band. Measure its response at a few frequencies before relying on the shape of a mixture.

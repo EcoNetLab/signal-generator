@@ -26,7 +26,36 @@ function addComponent(frequency = 50, amplitude = 0.4, phase = 0) {
   $("components").appendChild(row);
 }
 
+function mode() {
+  return document.querySelector("input[name=mode]:checked").value;
+}
+
+// Endpoints for the current mode: mixtures under /api/signals, sweeps under /api/sweeps.
+function endpoints() {
+  return mode() === "sweep"
+    ? { preview: "/api/sweeps/preview", wav: "/api/sweeps/wav", play: "/api/sweeps/play" }
+    : { preview: "/api/signals/preview", wav: "/api/signals/wav", play: "/api/play" };
+}
+
+function onModeChange() {
+  const sweep = mode() === "sweep";
+  for (const [id, show] of [["mixture-fields", !sweep], ["sweep-fields", sweep]]) {
+    $(id).hidden = !show;
+    $(id).disabled = !show; // a disabled fieldset is skipped by form validation
+  }
+}
+
 function requestBody() {
+  if (mode() === "sweep") {
+    return {
+      start: Number($("sweep-start").value),
+      end: Number($("sweep-end").value),
+      amplitude: Number($("sweep-amplitude").value),
+      law: $("sweep-law").value,
+      duration: Number($("duration").value),
+      normalize: $("normalize").checked,
+    };
+  }
   const components = [...$("components").rows].map((row) => ({
     frequency: Number(row.querySelector("[name=frequency]").value),
     amplitude: Number(row.querySelector("[name=amplitude]").value),
@@ -89,13 +118,22 @@ function drawWave(preview) {
   ctx.stroke();
 
   const span = (pts.length * preview.step * 1000).toFixed(0);
+  const what = preview.sweep ? ` · sweep near ${preview.sweep.toFixed(0)} Hz` : "";
   $("caption").textContent =
     `${span} ms from ${preview.window_start.toFixed(2)} s · peak ${preview.peak.toFixed(3)} ` +
-    `(limit ${limits.peak_limit}, dashed) · ${preview.sample_rate} Hz`;
+    `(limit ${limits.peak_limit}, dashed) · ${preview.sample_rate} Hz${what}`;
+}
+
+// Instantaneous frequency of a sweep at time t (seconds), matching render_sweep.
+function sweepFrequency(body, t) {
+  const x = t / body.duration;
+  return body.law === "linear"
+    ? body.start + (body.end - body.start) * x
+    : body.start * (body.end / body.start) ** x;
 }
 
 async function fetchWav(body) {
-  const blob = await (await post("/api/signals/wav", body)).blob();
+  const blob = await (await post(endpoints().wav, body)).blob();
   if (wavUrl) URL.revokeObjectURL(wavUrl);
   wavUrl = URL.createObjectURL(blob);
   return wavUrl;
@@ -106,7 +144,11 @@ async function onPreview(event) {
   const body = requestBody();
   setStatus("Rendering…");
   try {
-    const preview = await (await post("/api/signals/preview", body)).json();
+    const preview = await (await post(endpoints().preview, body)).json();
+    if (mode() === "sweep") {
+      const mid = preview.window_start + (preview.points.length * preview.step) / 2;
+      preview.sweep = sweepFrequency(body, mid);
+    }
     drawWave(preview);
     $("player").src = await fetchWav(body);
     $("preview").hidden = false;
@@ -121,7 +163,7 @@ async function onDownload() {
     const url = await fetchWav(requestBody());
     const a = document.createElement("a");
     a.href = url;
-    a.download = "signal.wav";
+    a.download = mode() === "sweep" ? "sweep.wav" : "signal.wav";
     a.click();
     setStatus("WAV downloaded.");
   } catch (err) {
@@ -131,7 +173,7 @@ async function onDownload() {
 
 async function onPlayServer() {
   try {
-    const data = await (await post("/api/play", requestBody())).json();
+    const data = await (await post(endpoints().play, requestBody())).json();
     setStatus(`Playing on server for ${data.duration} s (peak ${data.peak.toFixed(3)}).`);
   } catch (err) {
     setStatus(err.message, true);
@@ -157,6 +199,10 @@ async function init() {
       `${limits.sample_rate} Hz sample rate`;
     $("duration").min = limits.duration_min_s;
     $("duration").max = limits.duration_max_s;
+    for (const el of document.querySelectorAll("input.frequency")) {
+      el.min = limits.frequency_min_hz;
+      el.max = limits.frequency_max_hz;
+    }
   } catch (err) {
     setStatus(`Could not load limits: ${err.message}`, true);
     return;
@@ -165,6 +211,10 @@ async function init() {
   $("add-component").addEventListener("click", () => {
     if ($("components").rows.length < limits.max_components) addComponent(100, 0.2, 0);
   });
+  for (const radio of document.querySelectorAll("input[name=mode]")) {
+    radio.addEventListener("change", onModeChange);
+  }
+  onModeChange();
   $("signal-form").addEventListener("submit", onPreview);
   $("download").addEventListener("click", onDownload);
   $("play-server").addEventListener("click", onPlayServer);

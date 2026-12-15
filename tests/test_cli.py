@@ -31,3 +31,17 @@ def test_peak_violation_exits_1(tmp_path, capsys):
     assert main(["wav", "50:0.4", "50:0.4", "-d", "1", "-o", str(out)]) == 1
     assert "exceeds the limit" in capsys.readouterr().err
     assert not out.exists()
+
+
+def test_wav_sweep_command(tmp_path):
+    out = tmp_path / "sweep.wav"
+    assert main(["wav", "--sweep", "20:500:0.3", "--law", "linear", "-d", "1", "-o", str(out)]) == 0
+    assert sf.info(str(out)).frames == 48_000
+
+
+@pytest.mark.parametrize(
+    "argv", [["50", "--sweep", "20:500"], [], ["--sweep", "20"], ["--sweep", "20:20"]]
+)
+def test_sweep_argument_errors(tmp_path, argv):
+    with pytest.raises(SystemExit):
+        main(["wav", *argv, "-o", str(tmp_path / "x.wav")])

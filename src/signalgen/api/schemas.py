@@ -1,7 +1,9 @@
+from typing import Literal
+
 from pydantic import BaseModel, Field
 
 from ..limits import FREQ_MAX_HZ, FREQ_MIN_HZ, MAX_COMPONENTS
-from ..tone import Tone
+from ..tone import Sweep, Tone
 
 
 class ToneIn(BaseModel):
@@ -19,6 +21,20 @@ class SignalRequest(BaseModel):
     normalize: bool = Field(
         default=False, description="Scale the mixture so its peak equals the peak limit"
     )
+
+
+class SweepRequest(BaseModel):
+    start: float = Field(ge=FREQ_MIN_HZ, le=FREQ_MAX_HZ, description="Start frequency, Hz")
+    end: float = Field(ge=FREQ_MIN_HZ, le=FREQ_MAX_HZ, description="End frequency, Hz")
+    amplitude: float = Field(default=0.4, ge=0, le=1, description="Peak, full-scale units")
+    law: Literal["log", "linear"] = Field(
+        default="log", description="log: equal time per octave; linear: constant Hz/s"
+    )
+    duration: float = Field(gt=0, description="Seconds; upper bound from /api/limits")
+    normalize: bool = Field(default=False, description="Scale the sweep's peak to the peak limit")
+
+    def to_sweep(self) -> Sweep:
+        return Sweep(self.start, self.end, self.amplitude, self.law)
 
 
 class PreviewResponse(BaseModel):
