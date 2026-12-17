@@ -20,7 +20,7 @@ DEFAULT_MAX_DURATION_S = 1200.0  # 20 minutes
 MAX_COMPONENTS = 16
 
 # Shortest step of a stepped sweep.
-MIN_STEP_S = 0.1
+MIN_STEP_S = 1.0
 
 # Raised-cosine fade at start and end, to avoid clicks.
 FADE_S = 0.05

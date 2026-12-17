@@ -49,10 +49,10 @@ def test_sweep_argument_errors(tmp_path, argv):
 
 def test_wav_stepped_sweep_command(tmp_path, capsys):
     out = tmp_path / "steps.wav"
-    argv = ["wav", "--sweep", "100:400:0.3", "--steps", "4", "--law", "linear", "-d", "2"]
+    argv = ["wav", "--sweep", "100:400:0.3", "--steps", "4", "--law", "linear", "-d", "4"]
     assert main([*argv, "-o", str(out)]) == 0
-    assert sf.info(str(out)).frames == 2 * 48_000
-    assert "4 steps of 0.5 s: 100.0, 200.0, 300.0, 400.0 Hz" in capsys.readouterr().out
+    assert sf.info(str(out)).frames == 4 * 48_000
+    assert "4 steps of 1 s: 100.0, 200.0, 300.0, 400.0 Hz" in capsys.readouterr().out
 
 
 def test_steps_without_sweep_errors(tmp_path):

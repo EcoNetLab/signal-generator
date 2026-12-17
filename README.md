@@ -36,7 +36,7 @@ steps = render_sweep(Sweep(20, 500, 0.3, law="log", steps=20), duration=20.0)  #
 
 `Sweep(start, end, amplitude, law)` moves from `start` to `end` Hz over the duration (down-sweeps allowed). `law="log"` (default) spends equal time per octave, which is the usual choice for frequency-response measurements. `law="linear"` changes at a constant Hz/s.
 
-With `steps=N` it is a **stepped sine** instead: N frequencies from `start` to `end` inclusive, each held for duration / N. `law` then sets their spacing: equal ratios (`log`) or equal Hz (`linear`). Changes between steps are phase-continuous, so the waveform has no jump and makes no click. `step_frequencies(sweep)` lists the frequencies. Each step must last at least 0.1 s. Stepped sines are a standard way to measure a response one frequency at a time. Leave each step long enough for the system to settle, and measure after the change, not right at it.
+With `steps=N` it is a **stepped sine** instead: N frequencies from `start` to `end` inclusive, each held for duration / N. `law` then sets their spacing: equal ratios (`log`) or equal Hz (`linear`). Changes between steps are phase-continuous, so the waveform has no jump and makes no click. `step_frequencies(sweep)` lists the frequencies. Each step must last at least 1 s. Stepped sines are a standard way to measure a response one frequency at a time. Leave each step long enough for the system to settle, and measure after the change, not right at it.
 
 ### Command line
 
@@ -88,7 +88,7 @@ Invalid requests return 422; unavailable audio output returns 503.
 | Peak limit | 0.5 full scale (about −6 dBFS) | `SIGNALGEN_PEAK_LIMIT` (0–1] |
 | Duration | 0.1–1200 s (20 min) | `SIGNALGEN_MAX_DURATION` |
 | Components | up to 16 | — |
-| Stepped sweep | at least 0.1 s per step | — |
+| Stepped sweep | at least 1 s per step | — |
 | Fade in/out | 50 ms raised cosine | — |
 | Output device | system default | `SIGNALGEN_OUTPUT_DEVICE` (index or name) |
 

@@ -154,18 +154,16 @@ def test_stepped_sweep_holds_each_frequency(law, expected):
 @pytest.mark.parametrize("steps", [2, 7, 10])
 def test_stepped_sweep_is_phase_continuous(steps):
     amplitude = 0.4
-    samples = render_sweep(Sweep(50, 500, amplitude, "linear", steps=steps), duration=3.0)
+    samples = render_sweep(Sweep(50, 500, amplitude, "linear", steps=steps), duration=10.0)
     # A sine at f can change by at most 2*pi*f*A/sr between samples; a jump would exceed it.
     bound = 2 * np.pi * 500 * amplitude / SAMPLE_RATE
     assert np.max(np.abs(np.diff(samples))) <= bound * 1.001
 
 
 def test_stepped_sweep_down_and_step_lengths():
-    samples = render_sweep(Sweep(400, 100, 0.3, "linear", steps=3), duration=1.5)
-    # 72000 samples in 3 steps of 24000; FFT the middle of each step.
-    measured = [
-        dominant_frequency(samples, SAMPLE_RATE, at=0.25 + 0.5 * i, window=0.3) for i in range(3)
-    ]
+    samples = render_sweep(Sweep(400, 100, 0.3, "linear", steps=3), duration=3.0)
+    # 144000 samples in 3 steps of 48000; FFT the middle of each step.
+    measured = [dominant_frequency(samples, SAMPLE_RATE, at=0.5 + i, window=0.5) for i in range(3)]
     assert measured == pytest.approx([400, 250, 100], rel=0.005)
 
 
@@ -177,8 +175,8 @@ def test_invalid_steps_are_rejected(steps):
 
 def test_steps_shorter_than_minimum_are_rejected():
     with pytest.raises(SignalError, match="per step"):
-        render_sweep(Sweep(20, 500, steps=11), duration=1.0)
-    render_sweep(Sweep(20, 500, steps=10), duration=1.0)  # exactly 0.1 s per step is fine
+        render_sweep(Sweep(20, 500, steps=11), duration=10.0)
+    render_sweep(Sweep(20, 500, steps=10), duration=10.0)  # exactly 1 s per step is fine
 
 
 def test_step_frequencies_needs_steps():

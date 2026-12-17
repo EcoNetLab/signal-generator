@@ -112,10 +112,10 @@ def test_sweep_play(client, monkeypatch):
 
 
 def test_stepped_sweep_wav(client):
-    res = client.post("/api/sweeps/wav", json={**SWEEP, "steps": 4, "duration": 2.0})
+    res = client.post("/api/sweeps/wav", json={**SWEEP, "steps": 4, "duration": 4.0})
     assert res.status_code == 200
     samples, _ = sf.read(io.BytesIO(res.content))
-    assert samples.size == 2 * SAMPLE_RATE
+    assert samples.size == 4 * SAMPLE_RATE
 
 
 @pytest.mark.parametrize("extra", [{"steps": 1}, {"steps": 2.5}, {"steps": 20, "duration": 1.0}])
@@ -124,4 +124,4 @@ def test_invalid_steps_are_422(client, extra):
 
 
 def test_limits_include_step_minimum(client):
-    assert client.get("/api/limits").json()["step_min_s"] == 0.1
+    assert client.get("/api/limits").json()["step_min_s"] == 1.0
