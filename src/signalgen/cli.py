@@ -2,6 +2,7 @@
 
 Tones are given as FREQ[:AMPLITUDE[:PHASE_DEG]], e.g. ``signalgen play 50 120:0.2``.
 A sweep replaces the tones: ``signalgen wav --sweep 20:500:0.4 --law log -d 10 -o s.wav``.
+Add ``--steps N`` for a stepped sine: N frequencies, each held for duration / N.
 """
 
 import argparse
@@ -9,7 +10,7 @@ import sys
 
 from . import playback
 from .export import write_wav
-from .generate import render_mix, render_sweep
+from .generate import render_mix, render_sweep, step_frequencies
 from .limits import SAMPLE_RATE, SignalError
 from .tone import SWEEP_LAWS, Sweep, Tone
 
@@ -43,7 +44,18 @@ def _add_signal_args(p: argparse.ArgumentParser) -> None:
     p.add_argument(
         "--sweep", type=parse_sweep, metavar="START:END[:AMP]", help="a sine sweep instead of tones"
     )
-    p.add_argument("--law", choices=SWEEP_LAWS, default="log", help="sweep law (default log)")
+    p.add_argument(
+        "--law",
+        choices=SWEEP_LAWS,
+        default="log",
+        help="sweep law, or step spacing with --steps (default log)",
+    )
+    p.add_argument(
+        "--steps",
+        type=int,
+        metavar="N",
+        help="stepped sine: N frequencies, each held for duration / N (needs --sweep)",
+    )
     p.add_argument("-d", "--duration", type=float, default=5.0, help="seconds (default 5)")
     p.add_argument(
         "-n", "--normalize", action="store_true", help="scale the peak to the peak limit"
@@ -75,6 +87,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     if args.command in ("play", "wav") and bool(args.tones) == bool(args.sweep):
         parser.error("give either tones or --sweep")
+    if args.command in ("play", "wav") and args.steps is not None and not args.sweep:
+        parser.error("--steps needs --sweep")
     try:
         if args.command == "devices":
             print(playback.list_devices())
@@ -84,8 +98,12 @@ def main(argv: list[str] | None = None) -> int:
             uvicorn.run("signalgen.api.app:app", host=args.host, port=args.port)
         else:
             if args.sweep:
-                sweep = Sweep(*args.sweep, law=args.law)
+                sweep = Sweep(*args.sweep, law=args.law, steps=args.steps)
                 samples = render_sweep(sweep, args.duration, SAMPLE_RATE, normalize=args.normalize)
+                if sweep.steps:
+                    freqs = ", ".join(f"{f:.1f}" for f in step_frequencies(sweep))
+                    hold = args.duration / sweep.steps
+                    print(f"{sweep.steps} steps of {hold:g} s: {freqs} Hz")
             else:
                 samples = render_mix(
                     args.tones, args.duration, SAMPLE_RATE, normalize=args.normalize

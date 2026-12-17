@@ -1,7 +1,16 @@
 import numpy as np
 import pytest
 
-from signalgen import SAMPLE_RATE, SignalError, Sweep, Tone, render_mix, render_sweep, render_tone
+from signalgen import (
+    SAMPLE_RATE,
+    SignalError,
+    Sweep,
+    Tone,
+    render_mix,
+    render_sweep,
+    render_tone,
+    step_frequencies,
+)
 from signalgen.limits import DEFAULT_PEAK_LIMIT, PEAK_LIMIT_ENV
 
 
@@ -123,3 +132,55 @@ def test_sweep_duration_is_checked():
 def test_invalid_sweep_is_rejected(args):
     with pytest.raises(SignalError):
         Sweep(*args)
+
+
+@pytest.mark.parametrize(
+    ("law", "expected"),
+    [
+        ("linear", [20, 140, 260, 380, 500]),
+        ("log", [20 * 25 ** (i / 4) for i in range(5)]),
+    ],
+)
+def test_stepped_sweep_holds_each_frequency(law, expected):
+    sweep = Sweep(20, 500, 0.4, law, steps=5)
+    assert step_frequencies(sweep) == pytest.approx(expected)
+    samples = render_sweep(sweep, duration=5.0)
+    assert samples.size == 5 * SAMPLE_RATE
+    # Middle 0.5 s of each 1 s step: away from the changes and the fades.
+    measured = [dominant_frequency(samples, SAMPLE_RATE, at=i + 0.5, window=0.5) for i in range(5)]
+    assert measured == pytest.approx(expected, rel=0.005)
+
+
+@pytest.mark.parametrize("steps", [2, 7, 10])
+def test_stepped_sweep_is_phase_continuous(steps):
+    amplitude = 0.4
+    samples = render_sweep(Sweep(50, 500, amplitude, "linear", steps=steps), duration=3.0)
+    # A sine at f can change by at most 2*pi*f*A/sr between samples; a jump would exceed it.
+    bound = 2 * np.pi * 500 * amplitude / SAMPLE_RATE
+    assert np.max(np.abs(np.diff(samples))) <= bound * 1.001
+
+
+def test_stepped_sweep_down_and_step_lengths():
+    samples = render_sweep(Sweep(400, 100, 0.3, "linear", steps=3), duration=1.5)
+    # 72000 samples in 3 steps of 24000; FFT the middle of each step.
+    measured = [
+        dominant_frequency(samples, SAMPLE_RATE, at=0.25 + 0.5 * i, window=0.3) for i in range(3)
+    ]
+    assert measured == pytest.approx([400, 250, 100], rel=0.005)
+
+
+@pytest.mark.parametrize("steps", [1, 0, -3, 2.5, True])
+def test_invalid_steps_are_rejected(steps):
+    with pytest.raises(SignalError, match="steps"):
+        Sweep(20, 500, steps=steps)
+
+
+def test_steps_shorter_than_minimum_are_rejected():
+    with pytest.raises(SignalError, match="per step"):
+        render_sweep(Sweep(20, 500, steps=11), duration=1.0)
+    render_sweep(Sweep(20, 500, steps=10), duration=1.0)  # exactly 0.1 s per step is fine
+
+
+def test_step_frequencies_needs_steps():
+    with pytest.raises(SignalError):
+        step_frequencies(Sweep(20, 500))

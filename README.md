@@ -1,6 +1,6 @@
 # signalgen
 
-Generate pure sine waves, mixtures of sines and sine sweeps (10–500 Hz) to feed an amplifier. Use it from Python, the command line, an HTTP API, or a web page.
+Generate pure sine waves, mixtures of sines, and continuous or stepped sine sweeps (10–500 Hz) to feed an amplifier. Use it from Python, the command line, an HTTP API, or a web page.
 
 ## Install
 
@@ -31,9 +31,12 @@ play(mix, SAMPLE_RATE)  # blocks until done
 from signalgen import Sweep, render_sweep
 
 sweep = render_sweep(Sweep(20, 500, 0.3, law="log"), duration=10.0)
+steps = render_sweep(Sweep(20, 500, 0.3, law="log", steps=20), duration=20.0)  # 1 s per step
 ```
 
 `Sweep(start, end, amplitude, law)` moves from `start` to `end` Hz over the duration (down-sweeps allowed). `law="log"` (default) spends equal time per octave, which is the usual choice for frequency-response measurements. `law="linear"` changes at a constant Hz/s.
+
+With `steps=N` it is a **stepped sine** instead: N frequencies from `start` to `end` inclusive, each held for duration / N. `law` then sets their spacing: equal ratios (`log`) or equal Hz (`linear`). Changes between steps are phase-continuous, so the waveform has no jump and makes no click. `step_frequencies(sweep)` lists the frequencies. Each step must last at least 0.1 s. Stepped sines are a standard way to measure a response one frequency at a time. Leave each step long enough for the system to settle, and measure after the change, not right at it.
 
 ### Command line
 
@@ -42,6 +45,7 @@ signalgen play 50:0.3 120:0.15 -d 10        # FREQ[:AMP[:PHASE_DEG]], 10 s
 signalgen play 50 -d 5 --device 17          # choose an output device
 signalgen wav 50:0.3 120:0.15 -d 10 -o mix.wav
 signalgen wav --sweep 20:500:0.3 --law log -d 10 -o sweep.wav   # START:END[:AMP] instead of tones
+signalgen wav --sweep 20:500:0.3 --steps 20 -d 20 -o steps.wav  # stepped sine, 1 s per step
 signalgen devices                           # list audio devices
 signalgen serve                             # web page at http://127.0.0.1:8000
 ```
@@ -70,6 +74,8 @@ Sweep request body:
 ```json
 {"start": 20, "end": 500, "amplitude": 0.3, "law": "log", "duration": 10, "normalize": false}
 ```
+
+Add `"steps": 20` for a stepped sine. Leave it out, or set it to `null`, for a continuous sweep.
 
 Invalid requests return 422; unavailable audio output returns 503.
 

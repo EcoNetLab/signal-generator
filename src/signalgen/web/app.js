@@ -52,6 +52,7 @@ function requestBody() {
       end: Number($("sweep-end").value),
       amplitude: Number($("sweep-amplitude").value),
       law: $("sweep-law").value,
+      steps: $("sweep-steps").value === "" ? null : Number($("sweep-steps").value),
       duration: Number($("duration").value),
       normalize: $("normalize").checked,
     };
@@ -118,7 +119,11 @@ function drawWave(preview) {
   ctx.stroke();
 
   const span = (pts.length * preview.step * 1000).toFixed(0);
-  const what = preview.sweep ? ` · sweep near ${preview.sweep.toFixed(0)} Hz` : "";
+  let what = "";
+  if (preview.sweep) {
+    const [a, b] = preview.sweep.map((f) => f.toFixed(0));
+    what = a === b ? ` · sweep at ${a} Hz` : ` · sweep ${a} → ${b} Hz`;
+  }
   $("caption").textContent =
     `${span} ms from ${preview.window_start.toFixed(2)} s · peak ${preview.peak.toFixed(3)} ` +
     `(limit ${limits.peak_limit}, dashed) · ${preview.sample_rate} Hz${what}`;
@@ -126,7 +131,12 @@ function drawWave(preview) {
 
 // Instantaneous frequency of a sweep at time t (seconds), matching render_sweep.
 function sweepFrequency(body, t) {
-  const x = t / body.duration;
+  let x = t / body.duration;
+  if (body.steps) {
+    // Stepped: the frequency of the step containing t, steps spaced from start to end.
+    const i = Math.min(Math.floor(x * body.steps), body.steps - 1);
+    x = i / (body.steps - 1);
+  }
   return body.law === "linear"
     ? body.start + (body.end - body.start) * x
     : body.start * (body.end / body.start) ** x;
@@ -146,8 +156,8 @@ async function onPreview(event) {
   try {
     const preview = await (await post(endpoints().preview, body)).json();
     if (mode() === "sweep") {
-      const mid = preview.window_start + (preview.points.length * preview.step) / 2;
-      preview.sweep = sweepFrequency(body, mid);
+      const last = preview.window_start + (preview.points.length - 1) * preview.step;
+      preview.sweep = [preview.window_start, last].map((t) => sweepFrequency(body, t));
     }
     drawWave(preview);
     $("player").src = await fetchWav(body);

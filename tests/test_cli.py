@@ -45,3 +45,22 @@ def test_wav_sweep_command(tmp_path):
 def test_sweep_argument_errors(tmp_path, argv):
     with pytest.raises(SystemExit):
         main(["wav", *argv, "-o", str(tmp_path / "x.wav")])
+
+
+def test_wav_stepped_sweep_command(tmp_path, capsys):
+    out = tmp_path / "steps.wav"
+    argv = ["wav", "--sweep", "100:400:0.3", "--steps", "4", "--law", "linear", "-d", "2"]
+    assert main([*argv, "-o", str(out)]) == 0
+    assert sf.info(str(out)).frames == 2 * 48_000
+    assert "4 steps of 0.5 s: 100.0, 200.0, 300.0, 400.0 Hz" in capsys.readouterr().out
+
+
+def test_steps_without_sweep_errors(tmp_path):
+    with pytest.raises(SystemExit):
+        main(["wav", "50", "--steps", "4", "-o", str(tmp_path / "x.wav")])
+
+
+def test_too_many_steps_exits_1(tmp_path, capsys):
+    out = tmp_path / "x.wav"
+    assert main(["wav", "--sweep", "20:500", "--steps", "50", "-d", "1", "-o", str(out)]) == 1
+    assert "per step" in capsys.readouterr().err

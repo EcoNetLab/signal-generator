@@ -40,11 +40,14 @@
         <label>Amplitude (0–1)
           <input type="number" id="sweep-amplitude" value="0.4" min="0" max="1" step="0.01" required>
         </label>
-        <label>Law
+        <label title="With Steps set, the spacing of the step frequencies">Law
           <select id="sweep-law">
             <option value="log" selected>Logarithmic</option>
             <option value="linear">Linear</option>
           </select>
+        </label>
+        <label title="Leave blank for a continuous sweep. Each step lasts duration / steps.">Steps
+          <input type="number" id="sweep-steps" min="2" step="1" placeholder="continuous">
         </label>
       </fieldset>
 

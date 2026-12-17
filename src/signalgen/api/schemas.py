@@ -28,13 +28,21 @@ class SweepRequest(BaseModel):
     end: float = Field(ge=FREQ_MIN_HZ, le=FREQ_MAX_HZ, description="End frequency, Hz")
     amplitude: float = Field(default=0.4, ge=0, le=1, description="Peak, full-scale units")
     law: Literal["log", "linear"] = Field(
-        default="log", description="log: equal time per octave; linear: constant Hz/s"
+        default="log",
+        description="log: equal time per octave; linear: constant Hz/s. "
+        "With steps, the spacing of the step frequencies (equal ratios or equal Hz).",
+    )
+    steps: int | None = Field(
+        default=None,
+        ge=2,
+        description="Stepped sine: number of frequencies, each held for duration / steps. "
+        "Omit for a continuous sweep.",
     )
     duration: float = Field(gt=0, description="Seconds; upper bound from /api/limits")
     normalize: bool = Field(default=False, description="Scale the sweep's peak to the peak limit")
 
     def to_sweep(self) -> Sweep:
-        return Sweep(self.start, self.end, self.amplitude, self.law)
+        return Sweep(self.start, self.end, self.amplitude, self.law, self.steps)
 
 
 class PreviewResponse(BaseModel):

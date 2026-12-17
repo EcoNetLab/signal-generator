@@ -8,6 +8,7 @@ from .limits import (
     FADE_S,
     FREQ_MAX_HZ,
     MAX_COMPONENTS,
+    MIN_STEP_S,
     SAMPLE_RATE,
     SignalError,
     check_duration,
@@ -62,18 +63,46 @@ def render_sweep(
 ) -> np.ndarray:
     """Render a sine sweep from ``sweep.start`` to ``sweep.end`` Hz over ``duration``.
 
-    Peak handling is the same as ``render_mix``.
+    Continuous, or stepped when ``sweep.steps`` is set. Peak handling is the same as
+    ``render_mix``.
     """
     t = _time_axis(duration, sample_rate)
     f0, f1 = sweep.start, sweep.end
     # Phase is 2*pi times the integral of the instantaneous frequency.
-    if sweep.law == "linear":
+    if sweep.steps is not None:
+        if duration / sweep.steps < MIN_STEP_S:
+            raise SignalError(
+                f"{sweep.steps} steps in {duration:g} s is shorter than {MIN_STEP_S:g} s per step"
+            )
+        cycles = _stepped_cycles(sweep, t.size, sample_rate)
+    elif sweep.law == "linear":
         cycles = f0 * t + (f1 - f0) * t**2 / (2 * duration)
     else:
         k = np.log(f1 / f0)
         cycles = f0 * duration / k * np.expm1(k * t / duration)
     samples = sweep.amplitude * np.sin(2 * np.pi * cycles)
     return _finish(samples, sample_rate, fade, normalize)
+
+
+def step_frequencies(sweep: Sweep) -> np.ndarray:
+    """The frequencies of a stepped sweep, from start to end inclusive."""
+    if sweep.steps is None:
+        raise SignalError("the sweep is continuous; it has no steps")
+    x = np.arange(sweep.steps) / (sweep.steps - 1)
+    if sweep.law == "linear":
+        return sweep.start + (sweep.end - sweep.start) * x
+    return sweep.start * (sweep.end / sweep.start) ** x
+
+
+def _stepped_cycles(sweep: Sweep, n: int, sample_rate: int) -> np.ndarray:
+    """Cycle count of a stepped sweep at each sample, continuous across step changes."""
+    freqs = step_frequencies(sweep)
+    bounds = np.round(np.arange(sweep.steps + 1) * n / sweep.steps).astype(np.int64)
+    lengths = np.diff(bounds)
+    # Each step starts from the cycles completed by all the steps before it.
+    offsets = np.concatenate(([0.0], np.cumsum(freqs * lengths / sample_rate)[:-1]))
+    within = np.arange(n) - np.repeat(bounds[:-1], lengths)
+    return np.repeat(offsets, lengths) + np.repeat(freqs, lengths) * within / sample_rate
 
 
 def _time_axis(duration: float, sample_rate: int) -> np.ndarray:
