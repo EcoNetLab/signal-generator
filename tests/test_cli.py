@@ -28,7 +28,7 @@ def test_wav_command(tmp_path):
 
 def test_peak_violation_exits_1(tmp_path, capsys):
     out = tmp_path / "x.wav"
-    assert main(["wav", "50:0.4", "50:0.4", "-d", "1", "-o", str(out)]) == 1
+    assert main(["wav", "50:0.6", "50:0.6", "-d", "1", "-o", str(out)]) == 1
     assert "exceeds the limit" in capsys.readouterr().err
     assert not out.exists()
 

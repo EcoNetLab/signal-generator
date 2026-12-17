@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from signalgen import playback
 from signalgen.api import create_app
-from signalgen.limits import SAMPLE_RATE
+from signalgen.limits import PEAK_LIMIT_ENV, SAMPLE_RATE
 
 BODY = {"components": [{"frequency": 50, "amplitude": 0.3}], "duration": 1.0}
 
@@ -51,7 +51,7 @@ def test_preview(client):
         {**BODY, "components": [{"frequency": 5}]},
         {**BODY, "components": []},
         {**BODY, "duration": 100_000},
-        {**BODY, "components": [{"frequency": 50, "amplitude": 0.4}] * 2},
+        {**BODY, "components": [{"frequency": 50, "amplitude": 0.6}] * 2},
     ],
 )
 def test_invalid_requests_are_422(client, body):
@@ -96,12 +96,16 @@ def test_sweep_wav_and_preview(client):
         {**SWEEP, "end": 600},
         {**SWEEP, "end": 20},
         {**SWEEP, "law": "cubic"},
-        {**SWEEP, "amplitude": 0.8},
         {**SWEEP, "duration": 100_000},
     ],
 )
 def test_invalid_sweeps_are_422(client, body):
     assert client.post("/api/sweeps/wav", json=body).status_code == 422
+
+
+def test_sweep_over_peak_limit_is_422(client, monkeypatch):
+    monkeypatch.setenv(PEAK_LIMIT_ENV, "0.5")
+    assert client.post("/api/sweeps/wav", json={**SWEEP, "amplitude": 0.8}).status_code == 422
 
 
 def test_sweep_play(client, monkeypatch):

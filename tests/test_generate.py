@@ -57,11 +57,11 @@ def test_duration_outside_range_is_rejected(duration):
 
 def test_mixture_over_peak_limit_is_rejected():
     with pytest.raises(SignalError, match="exceeds the limit"):
-        render_mix([Tone(50, 0.4), Tone(50, 0.4)], duration=1.0)
+        render_mix([Tone(50, 0.6), Tone(50, 0.6)], duration=1.0)
 
 
 def test_normalize_scales_peak_to_limit():
-    samples = render_mix([Tone(50, 0.4), Tone(50, 0.4)], duration=1.0, normalize=True)
+    samples = render_mix([Tone(50, 0.6), Tone(50, 0.6)], duration=1.0, normalize=True)
     assert np.max(np.abs(samples)) == pytest.approx(DEFAULT_PEAK_LIMIT)
 
 
@@ -113,11 +113,12 @@ def test_sweep_peak_and_fade():
     assert abs(samples[-1]) < 1e-3
 
 
-def test_sweep_over_peak_limit_is_rejected_unless_normalized():
+def test_sweep_over_peak_limit_is_rejected_unless_normalized(monkeypatch):
+    monkeypatch.setenv(PEAK_LIMIT_ENV, "0.5")  # a sweep's amplitude cannot exceed the default 1
     with pytest.raises(SignalError, match="exceeds the limit"):
         render_sweep(Sweep(20, 500, 0.8), duration=1.0)
     samples = render_sweep(Sweep(20, 500, 0.8), duration=1.0, normalize=True)
-    assert np.max(np.abs(samples)) == pytest.approx(DEFAULT_PEAK_LIMIT)
+    assert np.max(np.abs(samples)) == pytest.approx(0.5)
 
 
 def test_sweep_duration_is_checked():

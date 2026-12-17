@@ -85,7 +85,7 @@ Invalid requests return 422; unavailable audio output returns 503.
 |---|---|---|
 | Frequency | 10–500 Hz per component or sweep end | — |
 | Sample rate | 48 000 Hz | — |
-| Peak limit | 0.5 full scale (about −6 dBFS) | `SIGNALGEN_PEAK_LIMIT` (0–1] |
+| Peak limit | 1.0 full scale (0 dBFS) | `SIGNALGEN_PEAK_LIMIT` (0–1] |
 | Duration | 0.1–1200 s (20 min) | `SIGNALGEN_MAX_DURATION` |
 | Components | up to 16 | — |
 | Stepped sweep | at least 1 s per step | — |
@@ -94,7 +94,7 @@ Invalid requests return 422; unavailable audio output returns 503.
 
 - A mixture or sweep whose peak exceeds the limit is rejected. With `normalize` (`-n` on the CLI) it is instead scaled so its peak equals the limit.
 - Every output path (WAV, local playback, API) checks the peak again before audio leaves the package.
-- The amplifier's input sensitivity is not yet known. Keep the default limit until you have measured it, and raise `SIGNALGEN_PEAK_LIMIT` only after checking the level at the amplifier input.
+- The default limit allows the sound card's full output. At up to 40 dB of amplifier gain that can drive the amplifier past its output range, so set `SIGNALGEN_PEAK_LIMIT` lower (or turn the amplifier gain down) to match the amplifier's input level.
 - The amplifier's pre-filter may attenuate parts of the 10–500 Hz band. Measure its response at a few frequencies before relying on the shape of a mixture.
 
 ## Develop
