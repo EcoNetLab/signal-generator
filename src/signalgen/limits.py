@@ -25,7 +25,8 @@ MIN_STEP_S = 1.0
 # Raised-cosine fade at start and end, to avoid clicks.
 FADE_S = 0.05
 
-# Full scale (0 dBFS). Set SIGNALGEN_PEAK_LIMIT lower to match the amplifier's input level.
+# 0.1 full scale (-20 dBFS), to protect the amplifier and shaker. Raise SIGNALGEN_PEAK_LIMIT
+# (up to 1) only after checking the amplifier's input level and gain.
 DEFAULT_PEAK_LIMIT = 0.1
 
 PEAK_LIMIT_ENV = "SIGNALGEN_PEAK_LIMIT"

@@ -10,7 +10,7 @@ function setStatus(text, isError = false) {
   el.classList.toggle("error", isError);
 }
 
-function addComponent(frequency = 50, amplitude = 0.4, phase = 0) {
+function addComponent(frequency = 50, amplitude = 0.05, phase = 0) {
   const row = $("component-row").content.firstElementChild.cloneNode(true);
   const [f, a, p] = ["frequency", "amplitude", "phase"].map((n) => row.querySelector(`[name=${n}]`));
   f.value = frequency;
@@ -219,7 +219,7 @@ async function init() {
   }
   addComponent();
   $("add-component").addEventListener("click", () => {
-    if ($("components").rows.length < limits.max_components) addComponent(100, 0.2, 0);
+    if ($("components").rows.length < limits.max_components) addComponent(100, 0.03, 0);
   });
   for (const radio of document.querySelectorAll("input[name=mode]")) {
     radio.addEventListener("change", onModeChange);

@@ -27,7 +27,7 @@ def test_single_tone_frequency_and_length():
 
 
 def test_mixture_contains_each_component():
-    samples = render_mix([Tone(50, 0.2), Tone(120, 0.2)], duration=2.0)
+    samples = render_mix([Tone(50, 0.04), Tone(120, 0.04)], duration=2.0)
     assert spectrum_peaks(samples, SAMPLE_RATE, 2) == pytest.approx([50, 120], abs=0.5)
 
 
@@ -66,9 +66,9 @@ def test_normalize_scales_peak_to_limit():
 
 
 def test_peak_limit_from_environment(monkeypatch):
-    monkeypatch.setenv(PEAK_LIMIT_ENV, "0.1")
+    monkeypatch.setenv(PEAK_LIMIT_ENV, "0.05")  # below the default, so 0.08 is rejected only here
     with pytest.raises(SignalError):
-        render_tone(100, duration=1.0, amplitude=0.2)
+        render_tone(100, duration=1.0, amplitude=0.08)
     monkeypatch.setenv(PEAK_LIMIT_ENV, "1.5")
     with pytest.raises(SignalError, match=PEAK_LIMIT_ENV):
         render_tone(100, duration=1.0, amplitude=0.2)
@@ -99,7 +99,7 @@ def dominant_frequency(samples, sample_rate, at, window=0.2):
 )
 def test_sweep_instantaneous_frequency(law, start, end, expected):
     duration = 10.0
-    samples = render_sweep(Sweep(start, end, 0.4, law), duration)
+    samples = render_sweep(Sweep(start, end, 0.08, law), duration)
     assert samples.size == duration * SAMPLE_RATE
     measured = [dominant_frequency(samples, SAMPLE_RATE, x * duration) for x in (0.1, 0.5, 0.9)]
     # A 0.2 s window smears a moving frequency a little; allow 2 %.
@@ -107,14 +107,14 @@ def test_sweep_instantaneous_frequency(law, start, end, expected):
 
 
 def test_sweep_peak_and_fade():
-    samples = render_sweep(Sweep(20, 500, 0.3), duration=2.0)
-    assert np.max(np.abs(samples)) == pytest.approx(0.3, abs=1e-3)
+    samples = render_sweep(Sweep(20, 500, 0.08), duration=2.0)
+    assert np.max(np.abs(samples)) == pytest.approx(0.08, abs=1e-3)
     assert samples[0] == pytest.approx(0, abs=1e-12)
     assert abs(samples[-1]) < 1e-3
 
 
 def test_sweep_over_peak_limit_is_rejected_unless_normalized(monkeypatch):
-    monkeypatch.setenv(PEAK_LIMIT_ENV, "0.5")  # a sweep's amplitude cannot exceed the default 1
+    monkeypatch.setenv(PEAK_LIMIT_ENV, "0.5")  # explicit, independent of the default
     with pytest.raises(SignalError, match="exceeds the limit"):
         render_sweep(Sweep(20, 500, 0.8), duration=1.0)
     samples = render_sweep(Sweep(20, 500, 0.8), duration=1.0, normalize=True)
@@ -143,7 +143,7 @@ def test_invalid_sweep_is_rejected(args):
     ],
 )
 def test_stepped_sweep_holds_each_frequency(law, expected):
-    sweep = Sweep(20, 500, 0.4, law, steps=5)
+    sweep = Sweep(20, 500, 0.08, law, steps=5)
     assert step_frequencies(sweep) == pytest.approx(expected)
     samples = render_sweep(sweep, duration=5.0)
     assert samples.size == 5 * SAMPLE_RATE
@@ -154,7 +154,7 @@ def test_stepped_sweep_holds_each_frequency(law, expected):
 
 @pytest.mark.parametrize("steps", [2, 7, 10])
 def test_stepped_sweep_is_phase_continuous(steps):
-    amplitude = 0.4
+    amplitude = 0.08
     samples = render_sweep(Sweep(50, 500, amplitude, "linear", steps=steps), duration=10.0)
     # A sine at f can change by at most 2*pi*f*A/sr between samples; a jump would exceed it.
     bound = 2 * np.pi * 500 * amplitude / SAMPLE_RATE
@@ -162,7 +162,7 @@ def test_stepped_sweep_is_phase_continuous(steps):
 
 
 def test_stepped_sweep_down_and_step_lengths():
-    samples = render_sweep(Sweep(400, 100, 0.3, "linear", steps=3), duration=3.0)
+    samples = render_sweep(Sweep(400, 100, 0.08, "linear", steps=3), duration=3.0)
     # 144000 samples in 3 steps of 48000; FFT the middle of each step.
     measured = [dominant_frequency(samples, SAMPLE_RATE, at=0.5 + i, window=0.5) for i in range(3)]
     assert measured == pytest.approx([400, 250, 100], rel=0.005)

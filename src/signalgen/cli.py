@@ -1,7 +1,7 @@
 """Command line: play or export a mixture or a sweep, or run the web server.
 
-Tones are given as FREQ[:AMPLITUDE[:PHASE_DEG]], e.g. ``signalgen play 50 120:0.2``.
-A sweep replaces the tones: ``signalgen wav --sweep 20:500:0.4 --law log -d 10 -o s.wav``.
+Tones are given as FREQ[:AMPLITUDE[:PHASE_DEG]], e.g. ``signalgen play 50:0.05 120:0.03``.
+A sweep replaces the tones: ``signalgen wav --sweep 20:500:0.08 --law log -d 10 -o s.wav``.
 Add ``--steps N`` for a stepped sine: N frequencies, each held for duration / N.
 """
 

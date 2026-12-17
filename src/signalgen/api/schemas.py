@@ -8,7 +8,7 @@ from ..tone import Sweep, Tone
 
 class ToneIn(BaseModel):
     frequency: float = Field(ge=FREQ_MIN_HZ, le=FREQ_MAX_HZ, description="Hz")
-    amplitude: float = Field(default=0.4, ge=0, le=1, description="Peak, full-scale units")
+    amplitude: float = Field(default=0.05, ge=0, le=1, description="Peak, full-scale units")
     phase: float = Field(default=0.0, ge=-360, le=360, description="Degrees")
 
     def to_tone(self) -> Tone:
@@ -26,7 +26,7 @@ class SignalRequest(BaseModel):
 class SweepRequest(BaseModel):
     start: float = Field(ge=FREQ_MIN_HZ, le=FREQ_MAX_HZ, description="Start frequency, Hz")
     end: float = Field(ge=FREQ_MIN_HZ, le=FREQ_MAX_HZ, description="End frequency, Hz")
-    amplitude: float = Field(default=0.4, ge=0, le=1, description="Peak, full-scale units")
+    amplitude: float = Field(default=0.05, ge=0, le=1, description="Peak, full-scale units")
     law: Literal["log", "linear"] = Field(
         default="log",
         description="log: equal time per octave; linear: constant Hz/s. "

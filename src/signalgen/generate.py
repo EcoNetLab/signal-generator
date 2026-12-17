@@ -127,7 +127,7 @@ def _finish(samples: np.ndarray, sample_rate: int, fade: float, normalize: bool)
 def render_tone(
     frequency: float,
     duration: float,
-    amplitude: float = 0.4,
+    amplitude: float = 0.05,
     phase: float = 0.0,
     sample_rate: int = SAMPLE_RATE,
 ) -> np.ndarray:

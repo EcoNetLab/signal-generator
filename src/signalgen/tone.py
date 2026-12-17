@@ -13,7 +13,7 @@ class Tone:
     """
 
     frequency: float
-    amplitude: float = 0.4
+    amplitude: float = 0.05
     phase: float = 0.0
 
     def __post_init__(self) -> None:
@@ -41,7 +41,7 @@ class Sweep:
 
     start: float
     end: float
-    amplitude: float = 0.4
+    amplitude: float = 0.05
     law: str = "log"
     steps: int | None = None
 

@@ -20,7 +20,7 @@ from signalgen import Tone, render_mix, render_tone, SAMPLE_RATE
 from signalgen.export import write_wav
 from signalgen.playback import play
 
-mix = render_mix([Tone(50, 0.3), Tone(120, 0.15, phase=90)], duration=5.0)
+mix = render_mix([Tone(50, 0.06), Tone(120, 0.03, phase=90)], duration=5.0)
 write_wav("mix.wav", mix)
 play(mix, SAMPLE_RATE)  # blocks until done
 ```
@@ -30,8 +30,8 @@ play(mix, SAMPLE_RATE)  # blocks until done
 ```python
 from signalgen import Sweep, render_sweep
 
-sweep = render_sweep(Sweep(20, 500, 0.3, law="log"), duration=10.0)
-steps = render_sweep(Sweep(20, 500, 0.3, law="log", steps=20), duration=20.0)  # 1 s per step
+sweep = render_sweep(Sweep(20, 500, 0.08, law="log"), duration=10.0)
+steps = render_sweep(Sweep(20, 500, 0.08, law="log", steps=20), duration=20.0)  # 1 s per step
 ```
 
 `Sweep(start, end, amplitude, law)` moves from `start` to `end` Hz over the duration (down-sweeps allowed). `law="log"` (default) spends equal time per octave, which is the usual choice for frequency-response measurements. `law="linear"` changes at a constant Hz/s.
@@ -41,11 +41,11 @@ With `steps=N` it is a **stepped sine** instead: N frequencies from `start` to `
 ### Command line
 
 ```bash
-signalgen play 50:0.3 120:0.15 -d 10        # FREQ[:AMP[:PHASE_DEG]], 10 s
+signalgen play 50:0.06 120:0.03 -d 10       # FREQ[:AMP[:PHASE_DEG]], 10 s
 signalgen play 50 -d 5 --device 17          # choose an output device
-signalgen wav 50:0.3 120:0.15 -d 10 -o mix.wav
-signalgen wav --sweep 20:500:0.3 --law log -d 10 -o sweep.wav   # START:END[:AMP] instead of tones
-signalgen wav --sweep 20:500:0.3 --steps 20 -d 20 -o steps.wav  # stepped sine, 1 s per step
+signalgen wav 50:0.06 120:0.03 -d 10 -o mix.wav
+signalgen wav --sweep 20:500:0.08 --law log -d 10 -o sweep.wav   # START:END[:AMP] instead of tones
+signalgen wav --sweep 20:500:0.08 --steps 20 -d 20 -o steps.wav  # stepped sine, 1 s per step
 signalgen devices                           # list audio devices
 signalgen serve                             # web page at http://127.0.0.1:8000
 ```
@@ -66,13 +66,13 @@ signalgen serve                             # web page at http://127.0.0.1:8000
 Request body for the mixture endpoints:
 
 ```json
-{"components": [{"frequency": 50, "amplitude": 0.3, "phase": 0}], "duration": 5, "normalize": false}
+{"components": [{"frequency": 50, "amplitude": 0.08, "phase": 0}], "duration": 5, "normalize": false}
 ```
 
 Sweep request body:
 
 ```json
-{"start": 20, "end": 500, "amplitude": 0.3, "law": "log", "duration": 10, "normalize": false}
+{"start": 20, "end": 500, "amplitude": 0.08, "law": "log", "duration": 10, "normalize": false}
 ```
 
 Add `"steps": 20` for a stepped sine. Leave it out, or set it to `null`, for a continuous sweep.
@@ -85,7 +85,7 @@ Invalid requests return 422; unavailable audio output returns 503.
 |---|---|---|
 | Frequency | 10–500 Hz per component or sweep end | — |
 | Sample rate | 48 000 Hz | — |
-| Peak limit | 1.0 full scale (0 dBFS) | `SIGNALGEN_PEAK_LIMIT` (0–1] |
+| Peak limit | 0.1 full scale (−20 dBFS) | `SIGNALGEN_PEAK_LIMIT` (0–1] |
 | Duration | 0.1–1200 s (20 min) | `SIGNALGEN_MAX_DURATION` |
 | Components | up to 16 | — |
 | Stepped sweep | at least 1 s per step | — |
@@ -94,7 +94,7 @@ Invalid requests return 422; unavailable audio output returns 503.
 
 - A mixture or sweep whose peak exceeds the limit is rejected. With `normalize` (`-n` on the CLI) it is instead scaled so its peak equals the limit.
 - Every output path (WAV, local playback, API) checks the peak again before audio leaves the package.
-- The default limit allows the sound card's full output. At up to 40 dB of amplifier gain that can drive the amplifier past its output range, so set `SIGNALGEN_PEAK_LIMIT` lower (or turn the amplifier gain down) to match the amplifier's input level.
+- The default limit is 0.1 of full scale (−20 dBFS), so amplitudes in a mixture must sum to at most 0.1 and a sweep's amplitude must be at most 0.1. This protects the amplifier, which has up to 40 dB of gain, and the shaker. Raise `SIGNALGEN_PEAK_LIMIT` (up to 1) only after checking the amplifier's input level and gain.
 - The amplifier's pre-filter may attenuate parts of the 10–500 Hz band. Measure its response at a few frequencies before relying on the shape of a mixture.
 
 ## Develop

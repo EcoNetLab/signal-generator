@@ -9,7 +9,7 @@ from signalgen import playback
 from signalgen.api import create_app
 from signalgen.limits import PEAK_LIMIT_ENV, SAMPLE_RATE
 
-BODY = {"components": [{"frequency": 50, "amplitude": 0.3}], "duration": 1.0}
+BODY = {"components": [{"frequency": 50, "amplitude": 0.08}], "duration": 1.0}
 
 
 @pytest.fixture
@@ -36,13 +36,13 @@ def test_wav(client):
     samples, rate = sf.read(io.BytesIO(res.content))
     assert rate == SAMPLE_RATE
     assert samples.size == SAMPLE_RATE
-    assert np.max(np.abs(samples)) == pytest.approx(0.3, abs=1e-3)
+    assert np.max(np.abs(samples)) == pytest.approx(0.08, abs=1e-3)
 
 
 def test_preview(client):
     data = client.post("/api/signals/preview", json=BODY).json()
     assert 0 < len(data["points"]) <= 2000
-    assert data["peak"] == pytest.approx(0.3, abs=1e-3)
+    assert data["peak"] == pytest.approx(0.08, abs=1e-3)
 
 
 @pytest.mark.parametrize(
@@ -75,7 +75,7 @@ def test_playback_unavailable_is_503(client, monkeypatch):
     assert client.post("/api/play", json=BODY).status_code == 503
 
 
-SWEEP = {"start": 20, "end": 500, "amplitude": 0.3, "law": "log", "duration": 1.0}
+SWEEP = {"start": 20, "end": 500, "amplitude": 0.08, "law": "log", "duration": 1.0}
 
 
 def test_sweep_wav_and_preview(client):
@@ -84,7 +84,7 @@ def test_sweep_wav_and_preview(client):
     assert 'filename="sweep.wav"' in res.headers["content-disposition"]
     samples, rate = sf.read(io.BytesIO(res.content))
     assert (rate, samples.size) == (SAMPLE_RATE, SAMPLE_RATE)
-    assert np.max(np.abs(samples)) == pytest.approx(0.3, abs=1e-3)
+    assert np.max(np.abs(samples)) == pytest.approx(0.08, abs=1e-3)
     data = client.post("/api/sweeps/preview", json={**SWEEP, "law": "linear"}).json()
     assert 0 < len(data["points"]) <= 2000
 
